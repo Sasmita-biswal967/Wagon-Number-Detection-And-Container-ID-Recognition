@@ -1,4 +1,3 @@
-
 import cv2
 import numpy as np
 import easyocr
@@ -8,27 +7,40 @@ class TextRecognizer:
 
     def __init__(self):
 
+        import torch
+
         self.reader = easyocr.Reader(
             ["en"],
-            gpu=self._gpu_available()
+            gpu=torch.cuda.is_available()
         )
 
-    @staticmethod
-    def _gpu_available():
-
-        import torch
-        return torch.cuda.is_available()
-
-    def preprocess(self, crop):
+    def preprocess_variants(self, crop):
 
         if crop is None or crop.size == 0:
-            return None
+            return []
 
         height, width = crop.shape[:2]
 
+        # Add padding around the detected text
+        pad_x = max(5, int(width * 0.05))
+        pad_y = max(5, int(height * 0.15))
+
+        crop = cv2.copyMakeBorder(
+            crop,
+            pad_y,
+            pad_y,
+            pad_x,
+            pad_x,
+            cv2.BORDER_CONSTANT,
+            value=(255, 255, 255)
+        )
+
+        # Enlarge crop
         crop = cv2.resize(
             crop,
-            (width * 3, height * 3),
+            None,
+            fx=3,
+            fy=3,
             interpolation=cv2.INTER_CUBIC
         )
 
@@ -37,41 +49,73 @@ class TextRecognizer:
             cv2.COLOR_BGR2GRAY
         )
 
+        # Variant 1: Grayscale
+        variants = [gray]
+
+        # Variant 2: CLAHE
         clahe = cv2.createCLAHE(
             clipLimit=2.0,
             tileGridSize=(8, 8)
         )
 
-        return clahe.apply(gray)
+        enhanced = clahe.apply(gray)
+        variants.append(enhanced)
+
+        # Variant 3: Adaptive threshold
+        threshold = cv2.adaptiveThreshold(
+            enhanced,
+            255,
+            cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+            cv2.THRESH_BINARY,
+            31,
+            11
+        )
+
+        variants.append(threshold)
+
+        return variants
 
     def recognize(self, crop):
 
-        processed = self.preprocess(crop)
+        variants = self.preprocess_variants(crop)
 
-        if processed is None:
+        if not variants:
             return "", 0.0
 
-        results = self.reader.readtext(
-            processed,
-            detail=1,
-            paragraph=False,
-            allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-        )
+        best_text = ""
+        best_confidence = 0.0
 
-        if not results:
-            return "", 0.0
+        for image in variants:
 
-        results.sort(
-            key=lambda item: min(point[0] for point in item[0])
-        )
+            results = self.reader.readtext(
+                image,
+                detail=1,
+                paragraph=False,
+                allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+            )
 
-        text = "".join(
-            item[1].upper().replace(" ", "")
-            for item in results
-        )
+            if not results:
+                continue
 
-        confidence = float(
-            np.mean([item[2] for item in results])
-        )
+            # Sort text regions from left to right
+            results.sort(
+                key=lambda item: min(
+                    point[0] for point in item[0]
+                )
+            )
 
-        return text, confidence
+            text = "".join(
+                item[1].upper().replace(" ", "")
+                for item in results
+            )
+
+            confidence = float(
+                np.mean([item[2] for item in results])
+            )
+
+            if confidence > best_confidence:
+                best_text = text
+                best_confidence = confidence
+
+        return best_text, best_confidence
+
