@@ -1,4 +1,3 @@
-
 import cv2
 import pandas as pd
 
@@ -13,16 +12,20 @@ class WNIRPipeline:
         self.detector = WNIRDetector(model_dir)
         self.recognizer = TextRecognizer()
 
-    def predict(self, image, confidence=0.25):
+    def predict(self, image, confidence=0.15, imgsz=1280):
 
         annotated = image.copy()
 
         detections = self.detector.detect(
             image,
-            confidence=confidence
+            wagon_confidence=confidence,
+            container_confidence=confidence,
+            imgsz=imgsz
         )
 
         records = []
+
+        height, width = image.shape[:2]
 
         for detection in detections:
 
@@ -31,7 +34,19 @@ class WNIRPipeline:
 
             detection_confidence = detection["confidence"]
 
-            crop = image[y1:y2, x1:x2]
+            # Add padding around the detected region
+            pad_x = int((x2 - x1) * 0.05)
+            pad_y = int((y2 - y1) * 0.10)
+
+            crop_x1 = max(0, x1 - pad_x)
+            crop_y1 = max(0, y1 - pad_y)
+            crop_x2 = min(width, x2 + pad_x)
+            crop_y2 = min(height, y2 + pad_y)
+
+            crop = image[
+                crop_y1:crop_y2,
+                crop_x1:crop_x2
+            ]
 
             text, ocr_confidence = self.recognizer.recognize(crop)
 
