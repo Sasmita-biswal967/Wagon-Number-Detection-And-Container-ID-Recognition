@@ -1,4 +1,3 @@
-
 from pathlib import Path
 from ultralytics import YOLO
 
@@ -21,18 +20,24 @@ class WNIRDetector:
         self.wagon_model = YOLO(str(wagon_path))
         self.container_model = YOLO(str(container_path))
 
-    def detect(self, image, confidence=0.25, imgsz=960):
+    def detect(
+        self,
+        image,
+        wagon_confidence=0.15,
+        container_confidence=0.15,
+        imgsz=1280
+    ):
 
         detections = []
 
         models = [
-            ("Wagon Number", self.wagon_model),
-            ("Container Code", self.container_model)
+            ("Wagon Number", self.wagon_model, wagon_confidence),
+            ("Container Code", self.container_model, container_confidence)
         ]
 
         height, width = image.shape[:2]
 
-        for category, model in models:
+        for category, model, confidence in models:
 
             results = model.predict(
                 source=image,
@@ -68,3 +73,4 @@ class WNIRDetector:
                     })
 
         return detections
+
