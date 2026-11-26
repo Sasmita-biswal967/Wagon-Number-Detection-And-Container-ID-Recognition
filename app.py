@@ -206,39 +206,36 @@ if uploaded_file is not None:
                 use_container_width=True
             )
 
+        
         # ------------------------------------------
         # RESULTS SUMMARY
         # ------------------------------------------
-
-        st.divider()
-
-        st.markdown(
-            '<div class="section-title">📊 Recognition Summary</div>',
-            unsafe_allow_html=True
-        )
-
+        
         if results_df is None:
             results_df = pd.DataFrame()
-
+        
         total = len(results_df)
-
+        
         if total > 0:
+        
             wagon_count = (
-                results_df["category"] == "Wagon Number"
+                results_df["Category"] == "Wagon Number"
             ).sum()
-
+        
             container_count = (
-                results_df["category"] == "Container Code"
+                results_df["Category"] == "Container Code"
             ).sum()
+        
         else:
             wagon_count = 0
             container_count = 0
-
+        
         m1, m2, m3 = st.columns(3)
-
+        
         m1.metric("Total Detections", total)
         m2.metric("Wagon Numbers", int(wagon_count))
         m3.metric("Container IDs", int(container_count))
+
 
         # ------------------------------------------
         # RESULTS TABLE
