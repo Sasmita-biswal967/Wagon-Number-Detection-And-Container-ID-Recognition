@@ -168,7 +168,7 @@ if uploaded_file is not None:
             )
 
             # Run WNIR pipeline
-            annotated_image, results_df = pipeline.process(
+            annotated_image, results_df = pipeline.predict(
                 opencv_image,
                 confidence=confidence
             )
